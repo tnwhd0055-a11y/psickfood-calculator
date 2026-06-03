@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>PSICKFOOD — 칼로리 & 체중 트래커</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=DM+Serif+Display&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0f0f0f;--surface:#1a1a1a;--surface2:#222;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);
+  --text:#f0ede6;--muted:#777;--muted2:#444;
+  --accent:#c8f04a;--accent-dim:rgba(200,240,74,0.1);--accent-border:rgba(200,240,74,0.35);
+  --red:#ff6b6b;--blue:#6bb5ff;--orange:#ffb347;
+  --r:16px;--rs:10px;
+}
+body{background:var(--bg);color:var(--text);font-family:'Noto Sans KR',sans-serif;font-weight:300;min-height:100vh;}
+
+/* ── 탭 네비 ── */
+.nav{position:sticky;top:0;z-index:100;background:var(--bg);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 20px;gap:0;}
+.nav-logo{font-family:'DM Serif Display',serif;font-size:18px;color:var(--accent);margin-right:24px;padding:16px 0;white-space:nowrap;}
+.tab-btn{padding:16px 18px;font-family:'Noto Sans KR',sans-serif;font-size:13px;font-weight:400;color:var(--muted);background:none;border:none;border-bottom:2px solid transparent;cursor:pointer;transition:all .2s;white-space:nowrap;}
+.tab-btn.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:500;}
+.tab-btn:hover{color:var(--text);}
+
+/* ── 페이지 ── */
+.page{display:none;padding:48px 16px 100px;max-width:520px;margin:0 auto;}
+.page.active{display:block;}
+
+/* ── 공통 헤더 ── */
+.ph{margin-bottom:40px;}
+.ptag{display:inline-flex;align-items:center;gap:6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);background:var(--accent-dim);padding:5px 12px;border-radius:100px;margin-bottom:16px;}
+.ptag-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);}
+.ph h2{font-family:'DM Serif Display',serif;font-size:36px;font-weight:400;line-height:1.15;letter-spacing:-.02em;}
+.ph h2 em{color:var(--accent);font-style:normal;}
+.ph p{margin-top:12px;font-size:13px;color:var(--muted);line-height:1.75;}
+
+/* ── 섹션 카드 ── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:22px;margin-bottom:10px;transition:border-color .2s;}
+.card:focus-within{border-color:var(--accent-border);}
+.clabel{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:16px;}
+.cnum{width:20px;height:20px;border-radius:50%;background:var(--surface2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--muted2);}
+
+/* ── 입력 ── */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;}
+.field{display:flex;flex-direction:column;gap:6px;}
+.field label{font-size:12px;color:var(--muted);}
+.field .hint{font-size:11px;color:var(--muted2);margin-top:-2px;}
+.iw{position:relative;display:flex;align-items:center;}
+.iw input,.iw select{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:var(--rs);padding:12px 36px 12px 14px;color:var(--text);font-family:'Noto Sans KR',sans-serif;font-size:15px;outline:none;transition:border-color .15s;-moz-appearance:textfield;}
+.iw input::-webkit-outer-spin-button,.iw input::-webkit-inner-spin-button{-webkit-appearance:none;}
+.iw input:focus,.iw select:focus{border-color:var(--accent-border);}
+.iw input::placeholder{color:#3a3a3a;}
+.unit{position:absolute;right:12px;font-size:12px;color:var(--muted2);pointer-events:none;}
+.span2{grid-column:span 2;}
+
+/* ── 성별 토글 ── */
+.gtoggle{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.gbtn{padding:13px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--rs);color:var(--muted);font-family:'Noto Sans KR',sans-serif;font-size:14px;cursor:pointer;transition:all .15s;display:flex;flex-direction:column;align-items:center;gap:4px;}
+.gbtn .gi{font-size:20px;}
+.gbtn.active{background:var(--accent-dim);border-color:var(--accent);color:var(--accent);font-weight:500;}
+
+/* ── 선택형 ── */
+.clist{display:grid;gap:7px;}
+.clist.c2{grid-template-columns:1fr 1fr;}
+.ci{display:flex;align-items:flex-start;gap:11px;padding:12px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--rs);cursor:pointer;transition:all .15s;}
+.ci:hover{border-color:var(--border2);}
+.ci.active{background:var(--accent-dim);border-color:var(--accent);}
+.cr{width:15px;height:15px;border-radius:50%;border:1.5px solid var(--muted2);flex-shrink:0;margin-top:2px;transition:all .15s;}
+.ci.active .cr{background:var(--accent);border-color:var(--accent);}
+.cb{flex:1;}
+.ct{font-size:13px;color:var(--text);line-height:1.4;}
+.ci.active .ct{color:var(--accent);}
+.cs{font-size:11px;color:var(--muted);margin-top:2px;}
+
+/* ── 수면 ── */
+.slw{display:flex;align-items:center;gap:14px;}
+.slw input[type=range]{flex:1;accent-color:var(--accent);height:4px;cursor:pointer;}
+.slv{font-size:20px;font-weight:500;color:var(--accent);min-width:52px;text-align:right;}
+.slc{font-size:12px;color:var(--muted);margin-top:10px;min-height:18px;}
+
+/* ── 버튼 ── */
+.btn-main{width:100%;padding:17px;background:var(--accent);color:#0f0f0f;font-family:'Noto Sans KR',sans-serif;font-size:15px;font-weight:700;border:none;border-radius:var(--r);cursor:pointer;margin-top:8px;transition:opacity .15s,transform .1s;}
+.btn-main:hover{opacity:.88;}
+.btn-main:active{transform:scale(.99);}
+.btn-sub{padding:9px 18px;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--rs);color:var(--text);font-family:'Noto Sans KR',sans-serif;font-size:13px;cursor:pointer;transition:all .15s;}
+.btn-sub:hover{border-color:var(--accent-border);color:var(--accent);}
+
+/* ── 에러 ── */
+.err{display:none;font-size:13px;color:var(--red);background:rgba(255,107,107,.08);border-radius:var(--rs);padding:11px 16px;margin-top:8px;}
+
+/* ── 결과 (칼로리 계산기) ── */
+#result1{display:none;margin-top:28px;animation:fadeUp .4s ease;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px);}to{opacity:1;transform:translateY(0);}}
+.hero{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:30px 24px;text-align:center;margin-bottom:10px;position:relative;overflow:hidden;}
+.hero::before{content:'';position:absolute;top:-80px;left:50%;transform:translateX(-50%);width:260px;height:160px;background:radial-gradient(ellipse,rgba(200,240,74,.12) 0%,transparent 70%);pointer-events:none;}
+.hero-eye{font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;}
+.hero-big{font-family:'DM Serif Display',serif;font-size:64px;font-weight:400;color:var(--accent);line-height:1;letter-spacing:-.02em;}
+.hero-ul{font-size:19px;color:var(--muted);margin-left:4px;}
+.hero-sub{font-size:13px;color:var(--muted);margin-top:10px;line-height:1.8;}
+.hero-sub span{color:var(--text);font-weight:500;}
+.sbadge{display:inline-block;margin-top:10px;font-size:12px;padding:5px 14px;border-radius:100px;background:var(--surface2);border:1px solid var(--border);color:var(--muted);}
+.grow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px;}
+.gc{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 10px;text-align:center;}
+.gc.hl{border-color:var(--accent-border);}
+.gl{font-size:11px;color:var(--muted);margin-bottom:6px;}
+.gn{font-size:20px;font-weight:500;color:var(--text);}
+.gc.hl .gn{color:var(--accent);}
+.gd{font-size:10px;color:var(--muted2);margin-top:4px;}
+.mcard{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:22px;margin-bottom:10px;}
+.mrow{display:flex;align-items:center;gap:12px;margin-bottom:16px;}
+.mrow:last-child{margin-bottom:0;}
+.mdot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.mname{font-size:13px;color:var(--muted);width:52px;flex-shrink:0;}
+.bw{flex:1;height:4px;background:var(--surface2);border-radius:2px;overflow:hidden;}
+.bar{height:100%;border-radius:2px;width:0%;transition:width .7s cubic-bezier(.4,0,.2,1);}
+.mr{min-width:110px;text-align:right;}
+.mg{font-size:14px;font-weight:500;color:var(--text);}
+.mk{font-size:11px;color:var(--muted);}
+.wcard{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:20px 22px;margin-bottom:10px;display:flex;align-items:center;gap:16px;}
+.wicon{font-size:26px;}
+.wb{flex:1;}
+.wl{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:4px;}
+.wv{font-size:22px;font-weight:500;color:var(--blue);}
+.wn{font-size:12px;color:var(--muted);margin-top:3px;}
+.icard{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:20px 22px;margin-bottom:10px;}
+.irow{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px;}
+.irow:last-child{margin-bottom:0;}
+.iico{width:32px;height:32px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;}
+.ibody{flex:1;}
+.il{font-size:12px;color:var(--muted);margin-bottom:2px;}
+.it{font-size:13px;color:var(--text);line-height:1.6;}
+.meal-row{display:flex;gap:8px;}
+.meal-c{flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:var(--rs);padding:12px;text-align:center;}
+.meal-n{font-size:11px;color:var(--muted);margin-bottom:5px;}
+.meal-v{font-size:15px;font-weight:500;color:var(--text);}
+.div{height:1px;background:var(--border);margin:6px 0;}
+.footnote{font-size:11px;color:var(--muted2);text-align:center;margin-top:16px;line-height:1.7;}
+.ctitle{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:16px;}
+
+/* ── 트래커 ── */
+.goal-setup{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:22px;margin-bottom:10px;}
+.goal-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;}
+.save-row{display:flex;justify-content:flex-end;}
+
+/* 주차 선택 */
+.week-nav{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap;}
+.week-nav span{font-size:13px;color:var(--muted);}
+.week-sel{background:var(--surface2);border:1px solid var(--border);border-radius:var(--rs);padding:8px 12px;color:var(--text);font-family:'Noto Sans KR',sans-serif;font-size:13px;outline:none;cursor:pointer;}
+.week-sel:focus{border-color:var(--accent-border);}
+
+/* 입력 테이블 */
+.wtable{width:100%;border-collapse:collapse;font-size:13px;}
+.wtable th{padding:8px 4px;text-align:center;color:var(--muted);font-weight:400;font-size:11px;border-bottom:1px solid var(--border);}
+.wtable td{padding:6px 3px;text-align:center;}
+.wtable td:first-child{text-align:left;color:var(--muted);font-size:12px;padding-left:0;white-space:nowrap;}
+.wtable input{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:7px 4px;color:var(--text);font-family:'Noto Sans KR',sans-serif;font-size:13px;text-align:center;outline:none;-moz-appearance:textfield;}
+.wtable input::-webkit-outer-spin-button,.wtable input::-webkit-inner-spin-button{-webkit-appearance:none;}
+.wtable input:focus{border-color:var(--accent-border);}
+.stat-row td{color:var(--accent);font-weight:500;font-size:13px;padding-top:10px;}
+
+/* 그래프 */
+.chart-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:22px;margin-bottom:10px;}
+.chart-tabs{display:flex;gap:6px;margin-bottom:16px;}
+.chart-tab{padding:6px 14px;font-size:12px;border-radius:100px;border:1px solid var(--border);background:none;color:var(--muted);cursor:pointer;font-family:'Noto Sans KR',sans-serif;transition:all .15s;}
+.chart-tab.active{background:var(--accent-dim);border-color:var(--accent);color:var(--accent);}
+canvas{max-height:220px;}
+
+/* 목표 진행 */
+.progress-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:22px;margin-bottom:10px;}
+.prog-row{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:10px;}
+.prog-label{font-size:12px;color:var(--muted);}
+.prog-val{font-size:13px;font-weight:500;color:var(--text);}
+.prog-bar-wrap{height:6px;background:var(--surface2);border-radius:3px;overflow:hidden;margin-bottom:16px;}
+.prog-bar{height:100%;background:var(--accent);border-radius:3px;transition:width .6s;}
+.prog-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+.ps{background:var(--surface2);border-radius:var(--rs);padding:12px;text-align:center;}
+.ps-l{font-size:11px;color:var(--muted);margin-bottom:4px;}
+.ps-v{font-size:16px;font-weight:500;color:var(--text);}
+</style>
+</head>
+<body>
+
+<!-- 네비 -->
+<nav class="nav">
+  <div class="nav-logo">PSICKFOOD</div>
+  <button class="tab-btn active" onclick="switchTab(0)">🔥 유지칼로리</button>
+  <button class="tab-btn" onclick="switchTab(1)">📋 체중·칼로리 트래커</button>
+</nav>
+
+<!-- ══════════════════════════════════════
+     탭 1: 유지 칼로리 계산기
+══════════════════════════════════════ -->
+<div class="page active" id="tab0">
+  <div class="ph">
+    <div class="ptag"><span class="ptag-dot"></span>TDEE Calculator</div>
+    <h2>나의 하루<br><em>유지 칼로리</em>는?</h2>
+    <p>Mifflin-St Jeor 공식으로<br>신뢰도 높은 유지 칼로리를 계산해드려요.</p>
+  </div>
+
+  <div class="card">
+    <div class="clabel"><span class="cnum">1</span>성별</div>
+    <div class="gtoggle">
+      <button class="gbtn active" data-val="male" onclick="setG(this)"><span class="gi">♂</span>남성</button>
+      <button class="gbtn" data-val="female" onclick="setG(this)"><span class="gi">♀</span>여성</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="clabel"><span class="cnum">2</span>신체 정보</div>
+    <div class="grid3">
+      <div class="field"><label>나이</label><div class="iw"><input type="number" id="c_age" placeholder="28" min="10" max="100" inputmode="numeric"/><span class="unit">세</span></div></div>
+      <div class="field"><label>키</label><div class="iw"><input type="number" id="c_height" placeholder="172" min="100" max="250" inputmode="numeric"/><span class="unit">cm</span></div></div>
+      <div class="field"><label>체중</label><div class="iw"><input type="number" id="c_weight" placeholder="70" min="30" max="300" inputmode="decimal"/><span class="unit">kg</span></div></div>
+      <div class="field span2"><label>체지방률 <span style="color:var(--muted2);font-size:11px">(선택)</span></label><div class="hint">입력 시 체성분 인사이트에 활용돼요</div><div class="iw"><input type="number" id="c_bf" placeholder="예: 18" min="3" max="60" inputmode="decimal"/><span class="unit">%</span></div></div>
+      <div class="field"><label>목표</label><div class="iw"><select id="c_goal"><option value="cut">감량</option><option value="maintain" selected>유지</option><option value="bulk">증량</option></select></div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="clabel"><span class="cnum">3</span>직업 / 일상 활동 강도</div>
+    <div class="clist" id="jobG">
+      <div class="ci" data-val="-50" onclick="pickJob(this)"><div class="cr"></div><div class="cb"><div class="ct">주로 앉아서 근무</div><div class="cs">사무직, 재택, 학생</div></div></div>
+      <div class="ci" data-val="-20" onclick="pickJob(this)"><div class="cr"></div><div class="cb"><div class="ct">가끔 이동·서서 근무</div><div class="cs">교사, 판매직, 가사일</div></div></div>
+      <div class="ci active" data-val="0" onclick="pickJob(this)"><div class="cr"></div><div class="cb"><div class="ct">주로 서서·이동 근무</div><div class="cs">서비스직, 간호사, 택배</div></div></div>
+      <div class="ci" data-val="30" onclick="pickJob(this)"><div class="cr"></div><div class="cb"><div class="ct">육체 노동 위주</div><div class="cs">건설, 농업, 운동선수</div></div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="clabel"><span class="cnum">4</span>활동량</div>
+    <div class="clist" id="exG">
+      <div class="ci" data-val="1.2" onclick="pick('exG',this)"><div class="cr"></div><div class="cb"><div class="ct">거의 없음</div><div class="cs">운동 거의 안 함</div></div></div>
+      <div class="ci" data-val="1.375" onclick="pick('exG',this)"><div class="cr"></div><div class="cb"><div class="ct">주 1~2회</div><div class="cs">가벼운 운동</div></div></div>
+      <div class="ci active" data-val="1.55" onclick="pick('exG',this)"><div class="cr"></div><div class="cb"><div class="ct">주 3~4회</div><div class="cs">중강도 운동</div></div></div>
+      <div class="ci" data-val="1.725" onclick="pick('exG',this)"><div class="cr"></div><div class="cb"><div class="ct">주 5~6회</div><div class="cs">고강도 운동</div></div></div>
+      <div class="ci" data-val="1.9" onclick="pick('exG',this)"><div class="cr"></div><div class="cb"><div class="ct">주 7회 이상</div><div class="cs">매일 또는 하루 2회</div></div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="clabel"><span class="cnum">5</span>평균 수면 시간</div>
+    <div class="slw"><input type="range" id="c_sleep" min="4" max="12" step="0.5" value="7" oninput="updSleep(this.value)"/><span class="slv" id="sleepVal">7시간</span></div>
+    <div class="slc" id="sleepCmt">권장 수면 시간이에요. 호르몬 분비와 회복에 최적입니다.</div>
+  </div>
+
+  <div class="err" id="err1">나이, 키, 체중을 모두 입력해주세요.</div>
+  <button class="btn-main" onclick="calcTDEE()">내 유지 칼로리 계산하기 →</button>
+
+  <div id="result1">
+    <div class="hero">
+      <div class="hero-eye">하루 유지 칼로리 (TDEE)</div>
+      <div><span class="hero-big" id="r_tdee">—</span><span class="hero-ul">kcal</span></div>
+      <div class="hero-sub">기초대사량 <span id="r_bmr">—</span> kcal</div>
+      <div class="sbadge" id="r_sbadge"></div>
+    </div>
+    <div class="grow">
+      <div class="gc"><div class="gl">감량</div><div class="gn" id="r_cut">—</div><div class="gd">–500 kcal</div></div>
+      <div class="gc hl"><div class="gl">유지</div><div class="gn" id="r_main">—</div><div class="gd">현재 체중</div></div>
+      <div class="gc"><div class="gl">증량</div><div class="gn" id="r_bulk">—</div><div class="gd">+300 kcal</div></div>
+    </div>
+    <div class="mcard">
+      <div class="ctitle">다량영양소 — 탄:단:지 = 5:3:2</div>
+      <div class="mrow"><div class="mdot" style="background:#c8f04a"></div><span class="mname">탄수화물</span><div class="bw"><div class="bar" id="barC" style="background:#c8f04a"></div></div><div class="mr"><div class="mg"><span id="mC">—</span>g</div><div class="mk"><span id="mCk">—</span> kcal</div></div></div>
+      <div class="mrow"><div class="mdot" style="background:#6bb5ff"></div><span class="mname">단백질</span><div class="bw"><div class="bar" id="barP" style="background:#6bb5ff"></div></div><div class="mr"><div class="mg"><span id="mP">—</span>g</div><div class="mk"><span id="mPk">—</span> kcal</div></div></div>
+      <div class="mrow"><div class="mdot" style="background:#ffb347"></div><span class="mname">지방</span><div class="bw"><div class="bar" id="barF" style="background:#ffb347"></div></div><div class="mr"><div class="mg"><span id="mF">—</span>g</div><div class="mk"><span id="mFk">—</span> kcal</div></div></div>
+    </div>
+    <div class="wcard"><div class="wicon">💧</div><div class="wb"><div class="wl">권장 수분</div><div class="wv"><span id="r_water">—</span> L</div><div class="wn">체중 × 33ml · 운동 시 +500ml</div></div></div>
+    <div class="icard">
+      <div class="ctitle">컨디션 인사이트</div>
+      <div class="irow"><div class="iico">😴</div><div class="ibody"><div class="il">수면</div><div class="it" id="i_sleep">—</div></div></div>
+      <div class="div"></div>
+      <div class="irow" style="margin-top:12px"><div class="iico">🏋️</div><div class="ibody"><div class="il">체성분</div><div class="it" id="i_body">—</div></div></div>
+      <div class="div"></div>
+      <div class="irow" style="margin-top:12px"><div class="iico">🍽️</div><div class="ibody"><div class="il">식사 배분</div><div class="meal-row" id="mealRow" style="margin-top:8px"></div></div></div>
+    </div>
+    <p class="footnote">* Mifflin-St Jeor 공식 · 탄:단:지 칼로리 비율 5:3:2<br>* 직업 보정: 앉아서 –50 / 가끔이동 –20 / 서서 0 / 육체노동 +30 kcal<br>* 수면 보정: 6시간 미만 –3%, 9시간 초과 +1%<br>* 모든 수치는 추정값이며 개인차가 있습니다</p>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     탭 2: 체중·칼로리 트래커
+══════════════════════════════════════ -->
+<div class="page" id="tab1">
+  <div class="ph">
+    <div class="ptag"><span class="ptag-dot"></span>Weight Tracker</div>
+    <h2>체중 &<br><em>칼로리 기록</em></h2>
+    <p>매일 아침 공복 체중과 섭취 칼로리를 기록하세요.<br>데이터는 이 기기에 자동 저장됩니다.</p>
+  </div>
+
+  <!-- 목표 설정 -->
+  <div class="card">
+    <div class="clabel"><span class="cnum">①</span>목표 설정</div>
+    <div class="goal-grid">
+      <div class="field"><label>현재 체중 (kg)</label><div class="iw"><input type="number" id="g_cw" placeholder="80" inputmode="decimal"/><span class="unit">kg</span></div></div>
+      <div class="field"><label>목표 체중 (kg)</label><div class="iw"><input type="number" id="g_tw" placeholder="70" inputmode="decimal"/><span class="unit">kg</span></div></div>
+      <div class="field"><label>목표 칼로리 (kcal)</label><div class="iw"><input type="number" id="g_tc" placeholder="1800" inputmode="numeric"/><span class="unit">kcal</span></div></div>
+      <div class="field"><label>목표 날짜</label><div class="iw"><input type="date" id="g_date" style="padding-right:14px"/></div></div>
+    </div>
+    <div class="save-row"><button class="btn-sub" onclick="saveGoal()">저장</button></div>
+  </div>
+
+  <!-- 목표 진행 -->
+  <div class="progress-card" id="progCard" style="display:none">
+    <div class="ctitle">목표 진행률</div>
+    <div class="prog-row"><span class="prog-label">체중 감량 진행</span><span class="prog-val" id="prog_pct">0%</span></div>
+    <div class="prog-bar-wrap"><div class="prog-bar" id="prog_bar" style="width:0%"></div></div>
+    <div class="prog-stats">
+      <div class="ps"><div class="ps-l">시작 체중</div><div class="ps-v" id="prog_start">—</div></div>
+      <div class="ps"><div class="ps-l">현재 체중</div><div class="ps-v" id="prog_cur">—</div></div>
+      <div class="ps"><div class="ps-l">남은 D-DAY</div><div class="ps-v" id="prog_dday">—</div></div>
+    </div>
+  </div>
+
+  <!-- 주차 입력 -->
+  <div class="card">
+    <div class="clabel"><span class="cnum">②</span>주간 기록</div>
+    <div class="week-nav">
+      <span>주차 선택</span>
+      <select class="week-sel" id="weekSel" onchange="renderWeek()">
+        <option value="1">1주차</option><option value="2">2주차</option><option value="3">3주차</option>
+        <option value="4">4주차</option><option value="5">5주차</option><option value="6">6주차</option>
+        <option value="7">7주차</option><option value="8">8주차</option><option value="9">9주차</option>
+        <option value="10">10주차</option><option value="11">11주차</option><option value="12">12주차</option>
+        <option value="13">13주차</option><option value="14">14주차</option><option value="15">15주차</option>
+      </select>
+      <button class="btn-sub" onclick="saveWeek()">저장</button>
+    </div>
+    <div style="overflow-x:auto">
+    <table class="wtable" id="weekTable">
+      <thead><tr><th></th><th>월</th><th>화</th><th>수</th><th>목</th><th>금</th><th>토</th><th>일</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>체중(kg)</td>
+          <td><input type="number" id="w0" step="0.1" inputmode="decimal"/></td>
+          <td><input type="number" id="w1" step="0.1" inputmode="decimal"/></td>
+          <td><input type="number" id="w2" step="0.1" inputmode="decimal"/></td>
+          <td><input type="number" id="w3" step="0.1" inputmode="decimal"/></td>
+          <td><input type="number" id="w4" step="0.1" inputmode="decimal"/></td>
+          <td><input type="number" id="w5" step="0.1" inputmode="decimal"/></td>
+          <td><input type="number" id="w6" step="0.1" inputmode="decimal"/></td>
+        </tr>
+        <tr>
+          <td>칼로리</td>
+          <td><input type="number" id="c0" inputmode="numeric"/></td>
+          <td><input type="number" id="c1" inputmode="numeric"/></td>
+          <td><input type="number" id="c2" inputmode="numeric"/></td>
+          <td><input type="number" id="c3" inputmode="numeric"/></td>
+          <td><input type="number" id="c4" inputmode="numeric"/></td>
+          <td><input type="number" id="c5" inputmode="numeric"/></td>
+          <td><input type="number" id="c6" inputmode="numeric"/></td>
+        </tr>
+        <tr class="stat-row">
+          <td>체중 중앙값</td>
+          <td colspan="7" id="stat_w" style="text-align:left;padding-left:8px">—</td>
+        </tr>
+        <tr class="stat-row">
+          <td>칼로리 평균</td>
+          <td colspan="7" id="stat_c" style="text-align:left;padding-left:8px">—</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+
+  <!-- 차트 -->
+  <div class="chart-wrap">
+    <div class="ctitle">추이 그래프</div>
+    <div class="chart-tabs">
+      <button class="chart-tab active" onclick="switchChart('weight',this)">체중</button>
+      <button class="chart-tab" onclick="switchChart('calorie',this)">칼로리</button>
+    </div>
+    <canvas id="trackChart"></canvas>
+  </div>
+</div>
+
+<script>
+// ── 전역 상태 ──
+let gender='male', exM=1.55, jobAdj=0;
+let trackChart=null, chartMode='weight';
+
+// ── 탭 전환 ──
+function switchTab(i){
+  document.querySelectorAll('.tab-btn').forEach((b,j)=>b.classList.toggle('active',i===j));
+  document.querySelectorAll('.page').forEach((p,j)=>p.classList.toggle('active',i===j));
+  if(i===1){renderWeek();renderChart();}
+}
+
+// ── 계산기 ──
+function setG(el){document.querySelectorAll('.gbtn').forEach(b=>b.classList.remove('active'));el.classList.add('active');gender=el.dataset.val;}
+function pick(gid,el){document.querySelectorAll('#'+gid+' .ci').forEach(i=>i.classList.remove('active'));el.classList.add('active');exM=parseFloat(el.dataset.val);}
+function pickJob(el){document.querySelectorAll('#jobG .ci').forEach(i=>i.classList.remove('active'));el.classList.add('active');jobAdj=parseInt(el.dataset.val);}
+function updSleep(v){
+  document.getElementById('sleepVal').textContent=v+'시간';
+  const msgs={4:'수면 부족이 심각해요. 코르티솔 상승으로 근손실·지방 증가 위험이 높아요.',5:'수면이 부족해요. 성장호르몬 분비가 줄어 회복에 영향을 줘요.',7:'권장 수면 시간이에요. 호르몬 분비와 회복에 최적입니다.',9:'충분한 수면이에요.',10:'수면이 과도할 수 있어요. 수면의 질도 점검해보세요.'};
+  const h=parseFloat(v);
+  let m=h<5?msgs[4]:h<6?msgs[5]:h<=8?msgs[7]:h<=9?msgs[9]:msgs[10];
+  document.getElementById('sleepCmt').textContent=m;
+}
+function calcTDEE(){
+  const age=parseFloat(document.getElementById('c_age').value);
+  const ht=parseFloat(document.getElementById('c_height').value);
+  const wt=parseFloat(document.getElementById('c_weight').value);
+  const bf=parseFloat(document.getElementById('c_bf').value);
+  const sl=parseFloat(document.getElementById('c_sleep').value);
+  const goal=document.getElementById('c_goal').value;
+  const err=document.getElementById('err1');
+  if(!age||!ht||!wt||isNaN(age)||isNaN(ht)||isNaN(wt)){err.style.display='block';return;}
+  err.style.display='none';
+  const bmr = gender==='male'
+    ? 10*wt + 6.25*ht - 5*age + 5
+    : 10*wt + 6.25*ht - 5*age - 161;
+  const act=exM;
+  const sadj=sl<5?0.95:sl<6?0.97:sl>9?1.01:1.0;
+  const tdee=Math.round(bmr*act*sadj)+jobAdj;
+  const cut=tdee-500, bulk=tdee+300;
+  let tgt=tdee; if(goal==='cut')tgt=cut; else if(goal==='bulk')tgt=bulk;
+  const tot=10, cK=Math.round(tgt*5/tot), pK=Math.round(tgt*3/tot), fK=Math.round(tgt*2/tot);
+  const carb=Math.round(cK/4), prot=Math.round(pK/4), fat=Math.round(fK/9);
+  document.getElementById('r_tdee').textContent=tdee.toLocaleString();
+  document.getElementById('r_bmr').textContent=Math.round(bmr).toLocaleString();
+  document.getElementById('r_cut').textContent=cut.toLocaleString();
+  document.getElementById('r_main').textContent=tdee.toLocaleString();
+  document.getElementById('r_bulk').textContent=bulk.toLocaleString();
+  document.getElementById('mC').textContent=carb; document.getElementById('mCk').textContent=cK.toLocaleString();
+  document.getElementById('mP').textContent=prot; document.getElementById('mPk').textContent=pK.toLocaleString();
+  document.getElementById('mF').textContent=fat;  document.getElementById('mFk').textContent=fK.toLocaleString();
+  document.getElementById('r_water').textContent=(wt*0.033).toFixed(1);
+  document.getElementById('r_sbadge').textContent=sl<6?'⚠️ 수면 부족 보정 적용':sl>9?'수면 과다 보정 적용':'✓ 수면 양호';
+  setTimeout(()=>{
+    document.getElementById('barC').style.width=Math.round(cK/tgt*100)+'%';
+    document.getElementById('barP').style.width=Math.round(pK/tgt*100)+'%';
+    document.getElementById('barF').style.width=Math.round(fK/tgt*100)+'%';
+  },120);
+  // 체성분
+  let bm='';
+  if(!isNaN(bf)&&bf>0){
+    if(gender==='male'){bm=bf<10?'체지방이 매우 낮아요. 지방 섭취를 충분히 하세요.':bf<15?'린한 체형이에요. 근합성 최적 구간이에요.':bf<20?'평균 체형이에요. 목표에 따라 조절해보세요.':'체지방이 높은 편이에요. 감량 후 근력 운동을 권장해요.';}
+    else{bm=bf<18?'체지방이 매우 낮아요. 여성호르몬에 영향이 있을 수 있어요.':bf<25?'린한 체형이에요. 근합성에 유리한 구간이에요.':bf<32?'평균 체형이에요. 목표에 맞게 시작해보세요.':'체지방이 높은 편이에요. 점진적인 감량을 권장해요.';}
+  } else { bm='체지방률을 입력하면 체성분 분석을 제공해드려요.'; }
+  document.getElementById('i_body').textContent=bm;
+  const sm=sl<6?`${sl}시간은 성장호르몬 분비가 크게 줄어요. TDEE에 보정을 적용했어요.`:sl<=8?`${sl}시간의 수면으로 회복이 최적 상태예요.`:`${sl}시간 수면은 충분하지만 과도하면 피로감을 줄 수 있어요.`;
+  document.getElementById('i_sleep').textContent=sm;
+  const meals=[{n:'아침',p:.25},{n:'점심',p:.35},{n:'저녁',p:.30},{n:'간식',p:.10}];
+  document.getElementById('mealRow').innerHTML=meals.map(m=>`<div class="meal-c"><div class="meal-n">${m.n}</div><div class="meal-v">${Math.round(tgt*m.p).toLocaleString()}</div></div>`).join('');
+  // 목표 칼로리 → 트래커 자동 연동
+  const stored=JSON.parse(localStorage.getItem('psick_goal')||'{}');
+  stored.tc=tgt; stored.cw=wt;
+  localStorage.setItem('psick_goal',JSON.stringify(stored));
+  loadGoalInputs();
+  const r=document.getElementById('result1');
+  r.style.display='block';
+  setTimeout(()=>r.scrollIntoView({behavior:'smooth',block:'start'}),120);
+}
+
+// ── 트래커 ──
+function saveGoal(){
+  const g={cw:parseFloat(document.getElementById('g_cw').value)||null,tw:parseFloat(document.getElementById('g_tw').value)||null,tc:parseFloat(document.getElementById('g_tc').value)||null,date:document.getElementById('g_date').value||null};
+  localStorage.setItem('psick_goal',JSON.stringify(g));
+  updateProgress();
+  alert('저장됐어요!');
+}
+function loadGoalInputs(){
+  const g=JSON.parse(localStorage.getItem('psick_goal')||'{}');
+  if(g.cw)document.getElementById('g_cw').value=g.cw;
+  if(g.tw)document.getElementById('g_tw').value=g.tw;
+  if(g.tc)document.getElementById('g_tc').value=g.tc;
+  if(g.date)document.getElementById('g_date').value=g.date;
+  updateProgress();
+}
+function updateProgress(){
+  const g=JSON.parse(localStorage.getItem('psick_goal')||'{}');
+  if(!g.cw||!g.tw)return;
+  document.getElementById('progCard').style.display='block';
+  // 현재 체중: 가장 최근 입력된 체중 중앙값
+  let curW=g.cw;
+  for(let w=15;w>=1;w--){
+    const wd=JSON.parse(localStorage.getItem('psick_w'+w)||'{}');
+    const vals=[wd.w0,wd.w1,wd.w2,wd.w3,wd.w4,wd.w5,wd.w6].filter(v=>v!=null&&v!='');
+    if(vals.length>0){const s=[...vals].sort((a,b)=>a-b);curW=s[Math.floor(s.length/2)];break;}
+  }
+  const total=g.cw-g.tw, done=g.cw-curW, pct=total>0?Math.max(0,Math.min(100,Math.round(done/total*100))):0;
+  document.getElementById('prog_pct').textContent=pct+'%';
+  document.getElementById('prog_bar').style.width=pct+'%';
+  document.getElementById('prog_start').textContent=g.cw+'kg';
+  document.getElementById('prog_cur').textContent=curW+'kg';
+  if(g.date){const diff=Math.ceil((new Date(g.date)-new Date())/(1000*60*60*24));document.getElementById('prog_dday').textContent=diff>0?'D-'+diff:'D-Day!';}
+  else document.getElementById('prog_dday').textContent='—';
+}
+function saveWeek(){
+  const w=document.getElementById('weekSel').value;
+  const d={};
+  for(let i=0;i<7;i++){d['w'+i]=document.getElementById('w'+i).value;d['c'+i]=document.getElementById('c'+i).value;}
+  localStorage.setItem('psick_w'+w,JSON.stringify(d));
+  calcStats();renderChart();updateProgress();
+  alert(w+'주차 저장됐어요!');
+}
+function renderWeek(){
+  const w=document.getElementById('weekSel').value;
+  const d=JSON.parse(localStorage.getItem('psick_w'+w)||'{}');
+  for(let i=0;i<7;i++){document.getElementById('w'+i).value=d['w'+i]||'';document.getElementById('c'+i).value=d['c'+i]||'';}
+  calcStats();
+}
+function calcStats(){
+  const ws=[],cs=[];
+  for(let i=0;i<7;i++){const wv=parseFloat(document.getElementById('w'+i).value);const cv=parseFloat(document.getElementById('c'+i).value);if(!isNaN(wv)&&wv>0)ws.push(wv);if(!isNaN(cv)&&cv>0)cs.push(cv);}
+  if(ws.length){const s=[...ws].sort((a,b)=>a-b);const med=s[Math.floor(s.length/2)];document.getElementById('stat_w').textContent=med.toFixed(1)+' kg';}
+  else document.getElementById('stat_w').textContent='—';
+  if(cs.length){const avg=Math.round(cs.reduce((a,b)=>a+b,0)/cs.length);document.getElementById('stat_c').textContent=avg.toLocaleString()+' kcal';}
+  else document.getElementById('stat_c').textContent='—';
+}
+function getAllData(){
+  const wData=[],cData=[],labels=[];
+  for(let w=1;w<=15;w++){
+    const d=JSON.parse(localStorage.getItem('psick_w'+w)||'{}');
+    const days=['월','화','수','목','금','토','일'];
+    for(let i=0;i<7;i++){
+      const wv=parseFloat(d['w'+i]),cv=parseFloat(d['c'+i]);
+      if(!isNaN(wv)&&wv>0){wData.push(wv);labels.push(w+'주 '+days[i]);}else{wData.push(null);labels.push(w+'주 '+days[i]);}
+      if(!isNaN(cv)&&cv>0)cData.push(cv);else cData.push(null);
+    }
+  }
+  return{labels,wData,cData};
+}
+function switchChart(mode,el){
+  chartMode=mode;
+  document.querySelectorAll('.chart-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  renderChart();
+}
+function renderChart(){
+  const{labels,wData,cData}=getAllData();
+  // 데이터 없는 앞뒤 잘라내기
+  const data=chartMode==='weight'?wData:cData;
+  let first=-1,last=-1;
+  data.forEach((v,i)=>{if(v!=null){if(first<0)first=i;last=i;}});
+  const sl=first>=0?labels.slice(first,last+1):labels.slice(0,7);
+  const sd=first>=0?data.slice(first,last+1):[];
+  const ctx=document.getElementById('trackChart');
+  if(trackChart)trackChart.destroy();
+  const g=JSON.parse(localStorage.getItem('psick_goal')||'{}');
+  const datasets=[{label:chartMode==='weight'?'체중(kg)':'칼로리(kcal)',data:sd,borderColor:chartMode==='weight'?'#c8f04a':'#6bb5ff',backgroundColor:chartMode==='weight'?'rgba(200,240,74,.08)':'rgba(107,181,255,.08)',borderWidth:2,pointRadius:4,pointBackgroundColor:chartMode==='weight'?'#c8f04a':'#6bb5ff',tension:.35,fill:true,spanGaps:true}];
+  if(chartMode==='weight'&&g.tw){datasets.push({label:'목표 체중',data:Array(sl.length).fill(g.tw),borderColor:'rgba(200,240,74,.3)',borderDash:[5,5],borderWidth:1,pointRadius:0,tension:0});}
+  if(chartMode==='calorie'&&g.tc){datasets.push({label:'목표 칼로리',data:Array(sl.length).fill(g.tc),borderColor:'rgba(107,181,255,.3)',borderDash:[5,5],borderWidth:1,pointRadius:0,tension:0});}
+  trackChart=new Chart(ctx,{type:'line',data:{labels:sl,datasets},options:{responsive:true,maintainAspectRatio:true,plugins:{legend:{display:false},tooltip:{backgroundColor:'#1a1a1a',titleColor:'#f0ede6',bodyColor:'#888',borderColor:'rgba(255,255,255,.1)',borderWidth:1}},scales:{x:{ticks:{color:'#555',font:{size:10}},grid:{color:'rgba(255,255,255,.04)'}},y:{ticks:{color:'#555',font:{size:11}},grid:{color:'rgba(255,255,255,.04)'}}}}});
+}
+
+// 초기화
+updSleep(7);
+loadGoalInputs();
+renderWeek();
+</script>
+</body>
+</html>
